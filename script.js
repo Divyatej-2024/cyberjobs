@@ -1,29 +1,39 @@
-const app_id = "a3d36a91";  
-const app_key = "2bfdf5892ed5e0aa84ae59dd76c6f2a0";  
-
+// Credentials must remain on a trusted server. No browser-side API secrets.
 async function fetchJobs() {
-  const query = document.getElementById("search").value || "cyber security";
-  const url = `https://api.adzuna.com/v1/api/jobs/gb/search/1?app_id=${app_id}&app_key=${app_key}&results_per_page=10&what=${query}&content-type=application/json`;
-
+  const output = document.getElementById("jobs");
+  const query = document.getElementById("search").value.trim() || "cyber security";
+  output.textContent = "Loading jobs…";
   try {
-    const response = await fetch(url);
+    const response = await fetch("/api/jobs?" + new URLSearchParams({ what: query }));
+    if (!response.ok) throw new Error("Job service unavailable");
     const data = await response.json();
-
-    let jobList = "";
-    data.results.forEach(job => {
-      jobList += `
-        <div class="job">
-          <h3><a href="${job.redirect_url}" target="_blank">${job.title}</a></h3>
-          <p>${job.company.display_name} - ${job.location.display_name}</p>
-          <p><strong>£${job.salary_min || "N/A"} - £${job.salary_max || "N/A"}</strong></p>
-          <p>${job.description.slice(0, 200)}...</p>
-        </div>
-      `;
-    });
-
-    document.getElementById("jobs").innerHTML = jobList;
-  } catch (err) {
-    document.getElementById("jobs").innerHTML = "Error loading jobs.";
-    console.error(err);
+    if (!Array.isArray(data.results)) throw new Error("Invalid response");
+    output.replaceChildren();
+    for (const job of data.results) {
+      const card = document.createElement("article");
+      card.className = "job";
+      const heading = document.createElement("h3");
+      heading.textContent = String(job.title || "Untitled role");
+      try {
+        const url = new URL(job.redirect_url);
+        if (url.protocol === "https:") {
+          const link = document.createElement("a");
+          link.href = url.href;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.textContent = heading.textContent;
+          heading.replaceChildren(link);
+        }
+      } catch {}
+      const detail = document.createElement("p");
+      detail.textContent = [job.company?.display_name, job.location?.display_name].filter(Boolean).join(" — ");
+      const description = document.createElement("p");
+      description.textContent = String(job.description || "").slice(0, 200);
+      card.append(heading, detail, description);
+      output.append(card);
+    }
+    if (!data.results.length) output.textContent = "No matching jobs found.";
+  } catch {
+    output.textContent = "Job service unavailable. A configured server-side job API is required.";
   }
 }
