@@ -27,9 +27,12 @@ async function fetchJobs() {
       } catch {}
       const detail = document.createElement("p");
       detail.textContent = [job.company?.display_name, job.location?.display_name].filter(Boolean).join(" — ");
+      const salary = document.createElement("p");
+      const formatGBP = value => typeof value === "number" && Number.isFinite(value) ? new Intl.NumberFormat("en-GB", { style:"currency", currency:"GBP", maximumFractionDigits:0 }).format(value) : "Not listed";
+      salary.textContent = "Advertised salary: " + formatGBP(job.salary_min) + " – " + formatGBP(job.salary_max);
       const description = document.createElement("p");
       description.textContent = String(job.description || "").slice(0, 200);
-      card.append(heading, detail, description);
+      card.append(heading, detail, salary, description);
       output.append(card);
     }
     if (!data.results.length) output.textContent = "No matching jobs found.";
